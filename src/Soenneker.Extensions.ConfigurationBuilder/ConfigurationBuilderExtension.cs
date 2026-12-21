@@ -66,9 +66,10 @@ public static class ConfigurationBuilderExtension
     public static IConfigurationBuilder AddAppSettings(this IConfigurationBuilder builder, string? environment, bool optional = _defaultOptional,
         bool reloadOnChange = _defaultReloadOnChange)
     {
-        string path = TryGetKnownEnvironmentName(environment, out string? knownEnvironment)
-            ? BuildEnvJson(_appSettingsPrefix, knownEnvironment)
-            : _appSettingsBase;
+        string path = GetPath(environment, _appSettingsBase,
+            _appSettingsPrefix + nameof(DeployEnvironment.Production) + ".json",
+            _appSettingsPrefix + nameof(DeployEnvironment.Staging) + ".json",
+            _appSettingsPrefix + nameof(DeployEnvironment.Development) + ".json");
 
         builder.AddJsonFile(path, optional, reloadOnChange);
 
@@ -86,37 +87,25 @@ public static class ConfigurationBuilderExtension
     public static IConfigurationBuilder AddOcelotConfig(this IConfigurationBuilder builder, string? environment, bool optional = _defaultOptional,
         bool reloadOnChange = _defaultReloadOnChange)
     {
-        string path = TryGetKnownEnvironmentName(environment, out string? knownEnvironment)
-            ? BuildEnvJson(_ocelotPrefix, knownEnvironment)
-            : _ocelotBase;
+        string path = GetPath(environment, _ocelotBase,
+            _ocelotPrefix + nameof(DeployEnvironment.Production) + ".json",
+            _ocelotPrefix + nameof(DeployEnvironment.Staging) + ".json",
+            _ocelotPrefix + nameof(DeployEnvironment.Development) + ".json");
 
         builder.AddJsonFile(path, optional, reloadOnChange);
 
         return builder;
     }
 
-    private static bool TryGetKnownEnvironmentName(string? environment, out string knownEnvironment)
+    private static string GetPath(string? environment, string fallback, string production, string staging, string development)
     {
-        if (string.IsNullOrEmpty(environment))
-        {
-            knownEnvironment = null!;
-            return false;
-        }
+        if (string.Equals(environment, nameof(DeployEnvironment.Production), StringComparison.OrdinalIgnoreCase))
+            return production;
+        if (string.Equals(environment, nameof(DeployEnvironment.Staging), StringComparison.OrdinalIgnoreCase))
+            return staging;
+        if (string.Equals(environment, nameof(DeployEnvironment.Development), StringComparison.OrdinalIgnoreCase))
+            return development;
 
-        if (environment.Equals(DeployEnvironment.Production.Name, StringComparison.OrdinalIgnoreCase))
-            knownEnvironment = DeployEnvironment.Production.Name;
-        else if (environment.Equals(DeployEnvironment.Staging.Name, StringComparison.OrdinalIgnoreCase))
-            knownEnvironment = DeployEnvironment.Staging.Name;
-        else if (environment.Equals(DeployEnvironment.Development.Name, StringComparison.OrdinalIgnoreCase))
-            knownEnvironment = DeployEnvironment.Development.Name;
-        else
-        {
-            knownEnvironment = null!;
-            return false;
-        }
-
-        return true;
+        return fallback;
     }
-
-    private static string BuildEnvJson(string prefix, string environment) => string.Concat(prefix, environment, ".json");
 }
