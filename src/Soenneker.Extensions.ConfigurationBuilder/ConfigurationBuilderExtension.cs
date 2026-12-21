@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Configuration.CommandLine;
+using Microsoft.Extensions.Configuration.Json;
 using Soenneker.Enums.DeployEnvironment;
 
 namespace Soenneker.Extensions.ConfigurationBuilder;
@@ -36,15 +37,17 @@ public static class ConfigurationBuilderExtension
     {
         IList<IConfigurationSource> sources = builder.Sources;
 
-        // Strip all sources except chained + command-line
-        for (int i = sources.Count - 1; i >= 0; i--)
+        if (sources.GetType() == typeof(List<IConfigurationSource>))
         {
-            IConfigurationSource source = sources[i];
-
-            if (source is ChainedConfigurationSource || source is CommandLineConfigurationSource)
-                continue;
-
-            sources.RemoveAt(i);
+            ((List<IConfigurationSource>)sources).RemoveAll(static source => source is not (ChainedConfigurationSource or CommandLineConfigurationSource));
+        }
+        else
+        {
+            for (int i = sources.Count - 1; i >= 0; i--)
+            {
+                if (sources[i] is not (ChainedConfigurationSource or CommandLineConfigurationSource))
+                    sources.RemoveAt(i);
+            }
         }
 
         builder.AddAppSettings(environment);
@@ -71,9 +74,7 @@ public static class ConfigurationBuilderExtension
             _appSettingsPrefix + nameof(DeployEnvironment.Staging) + ".json",
             _appSettingsPrefix + nameof(DeployEnvironment.Development) + ".json");
 
-        builder.AddJsonFile(path, optional, reloadOnChange);
-
-        return builder;
+        return AddJsonSource(builder, path, optional, reloadOnChange);
     }
 
     /// <summary>
@@ -92,8 +93,14 @@ public static class ConfigurationBuilderExtension
             _ocelotPrefix + nameof(DeployEnvironment.Staging) + ".json",
             _ocelotPrefix + nameof(DeployEnvironment.Development) + ".json");
 
-        builder.AddJsonFile(path, optional, reloadOnChange);
+        return AddJsonSource(builder, path, optional, reloadOnChange);
+    }
 
+    private static IConfigurationBuilder AddJsonSource(IConfigurationBuilder builder, string path, bool optional, bool reloadOnChange)
+    {
+        ArgumentNullException.ThrowIfNull(builder);
+        // All paths here are relative to the configuration builder's file provider.
+        builder.Add(new JsonConfigurationSource { Path = path, Optional = optional, ReloadOnChange = reloadOnChange });
         return builder;
     }
 
